@@ -1,79 +1,133 @@
+from pathlib import Path
 import cv2
 import numpy as np
 
+MODEL_PATH = Path(__file__).parent / "skin_model.pth"
+
 
 class SkinCNNModel:
-    """
-    Optional Deep Learning Hook:
-    When you train a PyTorch/TensorFlow model (e.g., EfficientNet-B0 on acne/pigmentation datasets),
-    load the weights in __init__ and return predicted probabilities in predict().
-    """
-    def __init__(self, weights_path: str | None = None):
+    def __init__(self):
         self.model = None
-        # Example PyTorch setup:
-        # if weights_path:
-        #     import torch
-        #     self.model = torch.load(weights_path, map_location="cpu")
-        #     self.model.eval()
+        self.classes = []
+        self.transform = None
+        self._torch = None
+        self._Image = None
 
-    def predict(self, face_crop: np.ndarray) -> dict | None:
-        if self.model is None:
+        if MODEL_PATH.exists():
+            try:
+                from PIL import Image
+                import torch
+                import torch.nn as nn
+                from torchvision import models, transforms
+
+                ckpt = torch.load(MODEL_PATH, map_location="cpu", weights_only=False)
+                self.classes = ckpt["class_names"]
+                m = models.efficientnet_b0(weights=None)
+                m.classifier[1] = nn.Linear(m.classifier[1].in_features, len(self.classes))
+                m.load_state_dict(ckpt["model_state_dict"])
+                m.eval()
+
+                self.model = m
+                self._torch = torch
+                self._Image = Image
+                self.transform = transforms.Compose([
+                    transforms.Resize((224, 224)),
+                    transforms.ToTensor(),
+                    transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
+                ])
+                print(f"✅ Loaded EfficientNet Skin Model ({self.classes}, Val Acc: {ckpt.get('val_acc')}%)")
+            except Exception as e:
+                print("⚠️ Could not load EfficientNet model, using CIE-LAB fallback:", e)
+
+    def predict_probs(self, face_crop: np.ndarray) -> dict[str, float] | None:
+        if self.model is None or face_crop is None or face_crop.size == 0:
             return None
-        # Run tensor preprocessing & inference here
-        return None
+        rgb = cv2.cvtColor(face_crop, cv2.COLOR_BGR2RGB)
+        tensor = self.transform(self._Image.fromarray(rgb)).unsqueeze(0)
+        with self._torch.no_grad():
+            probs = self._torch.softmax(self.model(tensor), dim=1)[0]
+        return {cname: float(probs[i]) for i, cname in enumerate(self.classes)}
 
 
 cnn_model = SkinCNNModel()
 
 
+def _skin_mask(roi: np.ndarray) -> np.ndarray:
+    """Isolate actual skin pixels (ignores hair, eyebrows, beard, background)."""
+    ycrcb = cv2.cvtColor(roi, cv2.COLOR_BGR2YCrCb)
+    y_ch, cr, cb = cv2.split(ycrcb)
+    mask = (cr >= 132) & (cr <= 176) & (cb >= 76) & (cb <= 128) & (y_ch > 28)
+
+    if np.mean(mask) < 0.15:
+        mask = np.ones(roi.shape[:2], dtype=bool)
+    return mask
+
+
 def _roi_stats(roi: np.ndarray) -> dict:
-    if roi.size == 0:
-        return {"lum": 128.0, "std": 10.0, "redness": 0.05, "shine": 0.02, "acne": 0.01, "texture": 5.0}
+    if roi is None or roi.size == 0 or roi.shape[0] < 10 or roi.shape[1] < 10:
+        return {
+            "median_L": 140.0,
+            "mean_A": 138.0,
+            "acne_ratio": 0.0,
+            "spot_ratio": 0.0,
+            "shine_ratio": 0.0,
+            "pore_texture": 2.0,
+        }
 
-    b, g, r = cv2.split(roi.astype(np.float32))
-    gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    h, w = roi.shape[:2]
+    mask = _skin_mask(roi)
 
-    lum = float(np.mean(gray))
-    std = float(np.std(gray))
+    eroded = cv2.erode(mask.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=1) > 0
+    eval_mask = eroded if np.sum(eroded) >= 25 else mask
 
-    # Erythema / redness index
-    red_idx = np.maximum(0.0, (r - g) / (r + g + 1.0))
-    redness = float(np.mean(red_idx))
+    lab_u8 = cv2.cvtColor(roi, cv2.COLOR_BGR2LAB)
+    ksize = min(21, max(5, (min(h, w) // 3) | 1))
+    bg_lab_u8 = cv2.medianBlur(lab_u8, ksize)
 
-    # Specular shine (high brightness + low HSV saturation)
-    hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
-    sat = hsv[:, :, 1] / 255.0
-    val = hsv[:, :, 2]
-    shine = float(np.mean((val > 195) & (sat < 0.22)))
+    lab = lab_u8.astype(np.float32)
+    bg_lab = bg_lab_u8.astype(np.float32)
 
-    # Red-dominant inflamed pixel cluster proxy
-    acne_mask = (r - g > 28) & (r - b > 36) & (gray < 185)
-    acne = float(np.mean(acne_mask))
+    L, A, B = cv2.split(lab)
+    bg_L, bg_A, _ = cv2.split(bg_lab)
 
-    # Surface texture / pore proxy using horizontal Sobel gradient
-    sobelx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
-    texture = float(np.mean(np.abs(sobelx)))
+    # 1. Local Acne / Active Red Bumps
+    acne_pixels = ((A - bg_A) > 7.5) & ((bg_L - L) > 2.0) & eval_mask
+    acne_ratio = float(np.sum(acne_pixels) / max(1, np.sum(eval_mask)))
+
+    # 2. Local Dark Spots / PIH
+    spot_pixels = ((bg_L - L) > 10.5) & eval_mask
+    spot_ratio = float(np.sum(spot_pixels) / max(1, np.sum(eval_mask)))
+
+    # 3. Specular Shine / Surface Oiliness
+    chroma = np.sqrt((A - 128.0) ** 2 + (B - 128.0) ** 2)
+    shine_pixels = (L > 202.0) & (chroma < 22.0) & eval_mask
+    shine_ratio = float(np.sum(shine_pixels) / max(1, np.sum(eval_mask)))
+
+    # 4. Pore / Fine Texture
+    lap = np.abs(cv2.Laplacian(lab_u8[:, :, 0], cv2.CV_32F))
+    lap_vals = lap[eval_mask]
+    if lap_vals.size > 0:
+        p92 = np.percentile(lap_vals, 92)
+        trimmed = lap_vals[lap_vals <= p92]
+        pore_texture = float(np.mean(trimmed)) if trimmed.size > 0 else float(np.mean(lap_vals))
+    else:
+        pore_texture = 2.0
 
     return {
-        "lum": lum,
-        "std": std,
-        "redness": redness,
-        "shine": shine,
-        "acne": acne,
-        "texture": texture,
+        "median_L": float(np.median(L[eval_mask])),
+        "mean_A": float(np.mean(A[eval_mask])),
+        "acne_ratio": acne_ratio,
+        "spot_ratio": spot_ratio,
+        "shine_ratio": shine_ratio,
+        "pore_texture": pore_texture,
     }
 
 
-def _clamp(val: float, low: int = 8, high: int = 95) -> int:
+def _clamp(val: float, low: int = 8, high: int = 94) -> int:
     return max(low, min(high, int(round(val))))
 
 
 def analyze_skin(roi_crops: dict, face_crop: np.ndarray) -> list[dict]:
-    # Check if a trained CNN model is plugged in
-    cnn_preds = cnn_model.predict(face_crop)
-    if cnn_preds is not None:
-        return cnn_preds
-
     fh = _roi_stats(roi_crops["forehead"])
     lc = _roi_stats(roi_crops["left_cheek"])
     rc = _roi_stats(roi_crops["right_cheek"])
@@ -81,21 +135,51 @@ def analyze_skin(roi_crops: dict, face_crop: np.ndarray) -> list[dict]:
     le = _roi_stats(roi_crops["left_eye"])
     re = _roi_stats(roi_crops["right_eye"])
 
-    cheek_lum = (lc["lum"] + rc["lum"]) / 2.0
-    eye_lum = (le["lum"] + re["lum"]) / 2.0
-    avg_redness = (lc["redness"] + rc["redness"] + ch["redness"]) / 3.0
-    avg_acne = (lc["acne"] + rc["acne"] + fh["acne"] + ch["acne"]) / 4.0
-    avg_std = (lc["std"] + rc["std"] + fh["std"]) / 3.0
-    avg_tex = (lc["texture"] + rc["texture"] + fh["texture"]) / 3.0
+    cheek_L = (lc["median_L"] + rc["median_L"]) / 2.0
+    eye_L = (le["median_L"] + re["median_L"]) / 2.0
+    cheek_A = (lc["mean_A"] + rc["mean_A"]) / 2.0
+
+    avg_acne = (lc["acne_ratio"] + rc["acne_ratio"] + ch["acne_ratio"] + fh["acne_ratio"]) / 4.0
+    avg_spots = (lc["spot_ratio"] + rc["spot_ratio"] + fh["spot_ratio"]) / 3.0
+    avg_texture = (lc["pore_texture"] + rc["pore_texture"] + fh["pore_texture"]) / 3.0
+
+    tone_spread = (
+        abs(fh["median_L"] - cheek_L)
+        + abs(lc["median_L"] - rc["median_L"])
+        + abs(ch["median_L"] - cheek_L)
+    ) / max(1.0, cheek_L)
+
+    eye_drop = max(0.0, (cheek_L - eye_L) / max(40.0, cheek_L))
+    cheek_red_delta = max(0.0, cheek_A - fh["mean_A"])
+    redness_raw = max(0.0, cheek_A - 138.0) * 3.8 + cheek_red_delta * 3.5 + avg_acne * 180.0
+
+    # Blend trained EfficientNet-B0 predictions when skin_model.pth is available
+    cnn_probs = cnn_model.predict_probs(face_crop)
+    lab_acne = _clamp(10 + avg_acne * 1150)
+    lab_oil = _clamp(12 + max(fh["shine_ratio"], (lc["shine_ratio"] + rc["shine_ratio"]) / 2.0) * 650)
+
+    if cnn_probs is not None:
+        acne_score = _clamp(10 + cnn_probs.get("Acne", 0.0) * 84)
+        cnn_oil = 15 + cnn_probs.get("Oily", 0.0) * 75 - cnn_probs.get("Dry", 0.0) * 15
+        oiliness_score = _clamp(0.65 * cnn_oil + 0.35 * lab_oil)
+    else:
+        acne_score = lab_acne
+        oiliness_score = lab_oil
+
+    dark_spot_score = _clamp(10 + avg_spots * 950)
+    pigmentation_score = _clamp(10 + avg_spots * 520 + tone_spread * 110)
+    pore_score = _clamp(10 + max(0.0, avg_texture - 2.2) * 8.5)
+    redness_score = _clamp(12 + redness_raw)
+    under_eye_score = _clamp(12 + max(0.0, eye_drop - 0.08) * 280)
 
     metrics = [
-        {"key": "Acne", "label": "Acne & Pimples", "score": _clamp(avg_acne * 260 + avg_tex * 0.45)},
-        {"key": "Dark Spots", "label": "Dark Spots", "score": _clamp((avg_std - 10) * 2.1)},
-        {"key": "Pigmentation", "label": "Pigmentation", "score": _clamp((avg_std - 8) * 1.8 + abs(fh["lum"] - cheek_lum) * 0.8)},
-        {"key": "Visible Pores", "label": "Visible Pores", "score": _clamp(avg_tex * 2.1)},
-        {"key": "Redness", "label": "Redness", "score": _clamp(avg_redness * 370)},
-        {"key": "Under-Eye Darkness", "label": "Under-Eye Darkness", "score": _clamp((cheek_lum - eye_lum) * 2.5 + 18)},
-        {"key": "Oiliness", "label": "Surface Oiliness", "score": _clamp(fh["shine"] * 340 + 12)},
+        {"key": "Acne", "label": "Acne & Pimples", "score": acne_score},
+        {"key": "Dark Spots", "label": "Dark Spots", "score": dark_spot_score},
+        {"key": "Pigmentation", "label": "Pigmentation", "score": pigmentation_score},
+        {"key": "Visible Pores", "label": "Visible Pores", "score": pore_score},
+        {"key": "Redness", "label": "Redness", "score": redness_score},
+        {"key": "Under-Eye Darkness", "label": "Under-Eye Darkness", "score": under_eye_score},
+        {"key": "Oiliness", "label": "Surface Oiliness", "score": oiliness_score},
     ]
 
     for m in metrics:

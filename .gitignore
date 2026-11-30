@@ -14,3 +14,8 @@ dist/
 # System & editor files
 .DS_Store
 Thumbs.db
+
+backend_/Acne/
+backend_/Oily-Dry-Skin-Types/
+runs/
+*.pt
