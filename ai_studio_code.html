@@ -1,0 +1,1540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DermaSense AI — Smart Skin Analysis & Routine Finder</title>
+  <style>
+    :root {
+      --bg: #f6f8f7;
+      --surface: #ffffff;
+      --surface-soft: #eef3f0;
+      --primary: #1f6f5b;
+      --primary-dark: #165243;
+      --primary-light: #e2f1ec;
+      --accent: #d97757;
+      --text: #1c2826;
+      --muted: #5c6b68;
+      --border: #dce4e0;
+      --warn-bg: #fff8eb;
+      --warn-border: #f3d299;
+      --warn-text: #7c4d0f;
+      --radius: 16px;
+      --shadow: 0 10px 30px rgba(20, 45, 38, 0.07);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+
+    /* Header */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .nav-wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.2rem;
+      color: var(--primary-dark);
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--primary), #3ca387);
+      display: grid;
+      place-items: center;
+      color: white;
+      font-weight: 800;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+    .btn-ghost:hover { background: var(--surface-soft); }
+
+    /* Main container */
+    main {
+      max-width: 1080px;
+      margin: 28px auto 60px;
+      padding: 0 20px;
+    }
+
+    /* Stepper */
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+
+    .step-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      opacity: 0.65;
+      transition: all 0.25s ease;
+    }
+
+    .step-pill.active {
+      opacity: 1;
+      border-color: var(--primary);
+      background: var(--primary-light);
+      box-shadow: 0 4px 12px rgba(31, 111, 91, 0.12);
+    }
+
+    .step-pill.done {
+      opacity: 1;
+      border-color: #93c7b8;
+    }
+
+    .step-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--surface-soft);
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .step-pill.active .step-num,
+    .step-pill.done .step-num {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .step-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 28px;
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+    .card.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    h1, h2 { color: var(--text); margin-bottom: 6px; }
+    .subtitle { color: var(--muted); margin-bottom: 22px; font-size: 0.96rem; }
+
+    /* Buttons */
+    .btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 12px 22px;
+      border-radius: 12px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.2s ease, transform 0.1s ease;
+    }
+    .btn:hover { background: var(--primary-dark); }
+    .btn:active { transform: scale(0.99); }
+    .btn:disabled { background: #a8bdb6; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: var(--surface-soft);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: #e1eae5; }
+
+    .actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-top: 26px;
+      flex-wrap: wrap;
+    }
+
+    /* Step 1 Layout */
+    .capture-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .mode-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--muted);
+    }
+    .tab-btn.active {
+      background: var(--primary-light);
+      color: var(--primary-dark);
+      border-color: var(--primary);
+    }
+
+    .dropzone {
+      border: 2px dashed #b9cbc4;
+      background: #fafcfb;
+      border-radius: 14px;
+      padding: 28px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .dropzone:hover { border-color: var(--primary); background: var(--primary-light); }
+
+    .canvas-stage {
+      position: relative;
+      background: #101715;
+      border-radius: 14px;
+      overflow: hidden;
+      min-height: 320px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #previewCanvas, #cameraVideo {
+      max-width: 100%;
+      max-height: 380px;
+      display: block;
+      border-radius: 10px;
+    }
+
+    .stage-placeholder {
+      color: #9cb0aa;
+      text-align: center;
+      padding: 30px;
+      font-size: 0.92rem;
+    }
+
+    .detection-status {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--surface-soft);
+      font-size: 0.9rem;
+      display: none;
+    }
+    .detection-status.show { display: block; }
+    .detection-status.ok { background: #e5f5ee; color: #165b44; border: 1px solid #a9dec8; }
+    .detection-status.warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+
+    .roi-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .roi-tag {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    /* Step 2 Analysis */
+    .analysis-layout {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .analysis-thumb {
+      width: 100%;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: #101715;
+    }
+
+    .metric-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+
+    .metric-item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      background: #fcfdfd;
+    }
+
+    .metric-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .badge-low { background: #e4f5ec; color: #176645; }
+    .badge-mod { background: #fff3d6; color: #8c5a08; }
+    .badge-high { background: #fde8e5; color: #9c2f24; }
+
+    .bar-track {
+      height: 8px;
+      background: #e6ece9;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--primary);
+      transition: width 0.6s ease;
+    }
+
+    /* Step 3 Questionnaire */
+    .question-list {
+      display: grid;
+      gap: 18px;
+    }
+
+    .q-block {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      background: #fcfdfd;
+    }
+    .q-title {
+      font-weight: 600;
+      margin-bottom: 12px;
+      font-size: 1rem;
+    }
+
+    .options-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .opt-label {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      background: #fff;
+      transition: all 0.2s;
+    }
+    .opt-label:hover { border-color: var(--primary); }
+    .opt-label input { accent-color: var(--primary); }
+    .opt-label.selected {
+      background: var(--primary-light);
+      border-color: var(--primary);
+      font-weight: 600;
+      color: var(--primary-dark);
+    }
+
+    /* Step 4 Profile */
+    .profile-hero {
+      background: linear-gradient(135deg, #165243, #26826b);
+      color: #fff;
+      border-radius: 16px;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    .profile-stat-label { font-size: 0.8rem; opacity: 0.82; text-transform: uppercase; letter-spacing: 0.05em; }
+    .profile-stat-val { font-size: 1.45rem; font-weight: 700; margin-top: 4px; }
+
+    .profile-details {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    .info-box {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      background: #fcfdfd;
+    }
+    .info-box h3 { font-size: 1rem; margin-bottom: 10px; }
+
+    .chip-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      background: var(--primary-light);
+      color: var(--primary-dark);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    /* Step 5 Products */
+    .brand-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .filter-pill {
+      padding: 8px 15px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      cursor: pointer;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .filter-pill.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+    }
+
+    .product-card {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .product-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .cat-tag {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--primary);
+      background: var(--primary-light);
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+    .brand-tag {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .product-name { font-size: 1.05rem; font-weight: 700; margin-top: 4px; }
+    .product-actives { font-size: 0.85rem; color: var(--muted); }
+    .product-why {
+      background: var(--surface-soft);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      color: var(--text);
+    }
+    .product-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .routine-banner {
+      margin-top: 22px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+
+    .disclaimer {
+      margin-top: 24px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 0.84rem;
+    }
+
+    @media (max-width: 820px) {
+      .stepper { grid-template-columns: 1fr 1fr; }
+      .capture-grid, .analysis-layout, .profile-details, .product-grid { grid-template-columns: 1fr; }
+      .metric-list, .options-row, .profile-hero { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="nav-wrap">
+    <div class="brand">
+      <div class="brand-icon">DS</div>
+      <span>DermaSense AI</span>
+    </div>
+    <button class="btn-ghost" onclick="resetApp()">Start Over</button>
+  </div>
+</header>
+
+<main>
+  <!-- 5-Step Progress Bar -->
+  <div class="stepper" id="stepper">
+    <div class="step-pill active" data-step="1">
+      <div class="step-num">1</div>
+      <div class="step-label">Face Detection</div>
+    </div>
+    <div class="step-pill" data-step="2">
+      <div class="step-num">2</div>
+      <div class="step-label">AI Skin Analysis</div>
+    </div>
+    <div class="step-pill" data-step="3">
+      <div class="step-num">3</div>
+      <div class="step-label">Skin Questions</div>
+    </div>
+    <div class="step-pill" data-step="4">
+      <div class="step-num">4</div>
+      <div class="step-label">Skin Profile</div>
+    </div>
+    <div class="step-pill" data-step="5">
+      <div class="step-num">5</div>
+      <div class="step-label">Recommendations</div>
+    </div>
+  </div>
+
+  <!-- STEP 1: FACE DETECTION -->
+  <section class="card active" id="step-1">
+    <h2>Step 1: Face Detection</h2>
+    <p class="subtitle">Upload a well-lit, front-facing selfie or use your camera. Our system detects facial regions (Forehead, Under-Eyes, Cheeks, Chin) before running skin analysis.</p>
+
+    <div class="capture-grid">
+      <div>
+        <div class="mode-tabs">
+          <button class="tab-btn active" id="tabUpload" onclick="switchCaptureMode('upload')">Upload Selfie</button>
+          <button class="tab-btn" id="tabCamera" onclick="switchCaptureMode('camera')">Use Camera</button>
+        </div>
+
+        <div id="uploadBox">
+          <label class="dropzone" for="fileInput">
+            <div style="font-size:2rem;margin-bottom:6px;">📷</div>
+            <strong>Click to choose a face photo</strong>
+            <div style="font-size:0.85rem;color:var(--muted);margin-top:4px;">JPG, PNG, or WEBP • Natural lighting works best</div>
+          </label>
+          <input type="file" id="fileInput" accept="image/*" style="display:none" />
+        </div>
+
+        <div id="cameraBox" style="display:none; text-align:center; padding:18px; border:1px solid var(--border); border-radius:14px;">
+          <p style="font-size:0.9rem;color:var(--muted);margin-bottom:12px;">Position your face inside the frame in even lighting.</p>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+            <button class="btn" onclick="startCamera()">Start Camera</button>
+            <button class="btn btn-secondary" id="snapBtn" onclick="capturePhoto()" disabled>Capture Selfie</button>
+          </div>
+          <p id="cameraError" style="color:#a83226;font-size:0.85rem;margin-top:10px;"></p>
+        </div>
+
+        <div id="detectionStatus" class="detection-status"></div>
+
+        <div class="roi-legend" id="roiLegend" style="display:none;">
+          <span class="roi-tag">🟦 Face Bounding Box</span>
+          <span class="roi-tag">🟩 Forehead / T-Zone</span>
+          <span class="roi-tag">🟨 Under-Eyes</span>
+          <span class="roi-tag">🟧 Cheeks & Chin</span>
+        </div>
+      </div>
+
+      <div class="canvas-stage">
+        <div class="stage-placeholder" id="stagePlaceholder">
+          Your detected face and facial regions will appear here.
+        </div>
+        <video id="cameraVideo" autoplay playsinline style="display:none;"></video>
+        <canvas id="previewCanvas" style="display:none;"></canvas>
+      </div>
+    </div>
+
+    <div class="actions">
+      <span style="font-size:0.85rem;color:var(--muted);">Privacy note: Photos are processed locally in your browser and never uploaded.</span>
+      <button class="btn" id="toStep2Btn" onclick="goToStep(2)" disabled>Run AI Skin Analysis →</button>
+    </div>
+  </section>
+
+  <!-- STEP 2: AI SKIN ANALYSIS -->
+  <section class="card" id="step-2">
+    <h2>Step 2: AI Skin Analysis</h2>
+    <p class="subtitle">Inspecting mapped facial regions for visible acne, dark spots, pigmentation, pores, redness, under-eye darkness, and surface oiliness/dryness.</p>
+
+    <div class="analysis-layout">
+      <div>
+        <canvas id="analysisPreview" class="analysis-thumb"></canvas>
+        <p id="lightingNote" style="font-size:0.84rem;color:var(--muted);margin-top:10px;"></p>
+      </div>
+      <div class="metric-list" id="metricsContainer"></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-secondary" onclick="goToStep(1)">← Re-upload / Retake</button>
+      <button class="btn" onclick="goToStep(3)">Answer Skin Questions →</button>
+    </div>
+  </section>
+
+  <!-- STEP 3: SKIN-RELATED QUESTIONS -->
+  <section class="card" id="step-3">
+    <h2>Step 3: Tell Us About Your Skin</h2>
+    <p class="subtitle">Cameras cannot feel tightness or product sensitivity. Answer these 5 quick questions so we can combine visual insights with how your skin behaves daily.</p>
+
+    <form id="quizForm" class="question-list">
+      <div class="q-block">
+        <div class="q-title">1. Does your skin feel tight after washing?</div>
+        <div class="options-row">
+          <label class="opt-label"><input type="radio" name="tightness" value="never" /> Never / Comfortable</label>
+          <label class="opt-label"><input type="radio" name="tightness" value="sometimes" /> Slightly tight</label>
+          <label class="opt-label"><input type="radio" name="tightness" value="always" /> Yes, very tight</label>
+        </div>
+      </div>
+
+      <div class="q-block">
+        <div class="q-title">2. Does your face become oily during the day?</div>
+        <div class="options-row">
+          <label class="opt-label"><input type="radio" name="oiliness" value="rarely" /> Rarely / Stays matte</label>
+          <label class="opt-label"><input type="radio" name="oiliness" value="tzone" /> Only on forehead & nose</label>
+          <label class="opt-label"><input type="radio" name="oiliness" value="allover" /> Yes, all over</label>
+        </div>
+      </div>
+
+      <div class="q-block">
+        <div class="q-title">3. Do you frequently experience acne or pimples?</div>
+        <div class="options-row">
+          <label class="opt-label"><input type="radio" name="acneFreq" value="rarely" /> Rarely</label>
+          <label class="opt-label"><input type="radio" name="acneFreq" value="occasionally" /> Occasionally</label>
+          <label class="opt-label"><input type="radio" name="acneFreq" value="frequently" /> Frequently</label>
+        </div>
+      </div>
+
+      <div class="q-block">
+        <div class="q-title">4. Is your skin sensitive to skincare products?</div>
+        <div class="options-row">
+          <label class="opt-label"><input type="radio" name="sensitivity" value="low" /> Not sensitive</label>
+          <label class="opt-label"><input type="radio" name="sensitivity" value="moderate" /> Moderately sensitive</label>
+          <label class="opt-label"><input type="radio" name="sensitivity" value="high" /> Very sensitive</label>
+        </div>
+      </div>
+
+      <div class="q-block">
+        <div class="q-title">5. Do you experience itching, stinging, or irritation?</div>
+        <div class="options-row">
+          <label class="opt-label"><input type="radio" name="irritation" value="never" /> Never</label>
+          <label class="opt-label"><input type="radio" name="irritation" value="occasionally" /> Occasionally</label>
+          <label class="opt-label"><input type="radio" name="irritation" value="frequently" /> Frequently</label>
+        </div>
+      </div>
+    </form>
+
+    <p id="quizError" style="color:#a83226;font-size:0.9rem;margin-top:12px;display:none;">Please answer all 5 questions before generating your skin profile.</p>
+
+    <div class="actions">
+      <button class="btn btn-secondary" onclick="goToStep(2)">← Back to Analysis</button>
+      <button class="btn" onclick="submitQuiz()">Generate Skin Profile →</button>
+    </div>
+  </section>
+
+  <!-- STEP 4: SKIN PROFILE -->
+  <section class="card" id="step-4">
+    <h2>Step 4: Your Personalized Skin Profile</h2>
+    <p class="subtitle">Generated by combining your facial region analysis with your daily skin behavior answers.</p>
+
+    <div class="profile-hero">
+      <div>
+        <div class="profile-stat-label">Skin Type</div>
+        <div class="profile-stat-val" id="profSkinType">—</div>
+      </div>
+      <div>
+        <div class="profile-stat-label">Primary Concerns</div>
+        <div class="profile-stat-val" id="profTopConcerns" style="font-size:1.15rem;">—</div>
+      </div>
+      <div>
+        <div class="profile-stat-label">Sensitivity Level</div>
+        <div class="profile-stat-val" id="profSensitivity">—</div>
+      </div>
+    </div>
+
+    <div class="profile-details">
+      <div class="info-box">
+        <h3>Detected & Reported Concerns</h3>
+        <div class="chip-wrap" id="profConcernChips"></div>
+      </div>
+      <div class="info-box">
+        <h3>Recommended Key Ingredients</h3>
+        <div class="chip-wrap" id="profActiveChips"></div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-secondary" onclick="goToStep(3)">← Edit Answers</button>
+      <button class="btn" onclick="goToStep(5)">View Recommended Products →</button>
+    </div>
+  </section>
+
+  <!-- STEP 5: PRODUCT RECOMMENDATIONS -->
+  <section class="card" id="step-5">
+    <h2>Step 5: Recommended Skincare Routine</h2>
+    <p class="subtitle">Matched to your skin type, top concerns, and sensitivity level across Minimalist, Cetaphil, The Derma Co, and Dot & Key.</p>
+
+    <div class="brand-filters" id="brandFilters">
+      <button class="filter-pill active" onclick="filterBrand('All', this)">Best Overall Routine</button>
+      <button class="filter-pill" onclick="filterBrand('Minimalist', this)">Minimalist</button>
+      <button class="filter-pill" onclick="filterBrand('Cetaphil', this)">Cetaphil</button>
+      <button class="filter-pill" onclick="filterBrand('The Derma Co', this)">The Derma Co</button>
+      <button class="filter-pill" onclick="filterBrand('Dot & Key', this)">Dot & Key</button>
+    </div>
+
+    <div class="product-grid" id="productGrid"></div>
+
+    <div class="routine-banner">
+      <strong>Daily Order of Application:</strong>
+      <p style="font-size:0.9rem;color:var(--muted);margin-top:4px;">
+        <strong>Morning (AM):</strong> Cleanser → Serum (optional) → Moisturizer → Sunscreen (SPF 50)<br>
+        <strong>Night (PM):</strong> Cleanser → Treatment Serum → Moisturizer
+      </p>
+    </div>
+
+    <div class="disclaimer">
+      <strong>Disclaimer:</strong> This application provides educational cosmetic skincare suggestions based on visual image features and self-reported answers. It is not a medical diagnosis. Patch-test new products and consult a qualified dermatologist for persistent or severe skin conditions.
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-secondary" onclick="goToStep(4)">← Back to Skin Profile</button>
+      <button class="btn" onclick="window.print()">Print / Save Routine</button>
+    </div>
+  </section>
+</main>
+
+<script>
+  // Application State
+  const state = {
+    currentStep: 1,
+    stream: null,
+    imageCanvas: null, // standardized canvas of captured/uploaded image
+    faceBox: null,
+    rois: null,
+    analysis: null,
+    answers: null,
+    profile: null,
+    selectedBrand: 'All'
+  };
+
+  // Curated Product Catalog (Minimalist, Cetaphil, The Derma Co, Dot & Key)
+  const PRODUCTS = [
+    // CLEANSERS
+    {
+      id: 'c1', brand: 'Cetaphil', category: 'Cleanser',
+      name: 'Cetaphil Gentle Skin Cleanser',
+      actives: ['Niacinamide', 'Panthenol (B5)', 'Glycerin'],
+      skinTypes: ['Dry', 'Normal', 'Combination'],
+      concerns: ['Redness', 'Dryness', 'Sensitivity'],
+      gentle: true, price: '₹399',
+      desc: 'Soap-free, non-foaming formula that cleanses without stripping moisture or aggravating sensitive skin.'
+    },
+    {
+      id: 'c2', brand: 'Cetaphil', category: 'Cleanser',
+      name: 'Cetaphil Oily Skin Cleanser',
+      actives: ['Niacinamide', 'Pro-Vitamin B5'],
+      skinTypes: ['Oily', 'Combination'],
+      concerns: ['Visible Pores', 'Oiliness', 'Acne'],
+      gentle: true, price: '₹549',
+      desc: 'Low-lather gel cleanser designed to remove excess sebum while preserving the skin barrier.'
+    },
+    {
+      id: 'c3', brand: 'Minimalist', category: 'Cleanser',
+      name: 'Minimalist 2% Salicylic Acid + LHA Cleanser',
+      actives: ['Salicylic Acid', 'LHA', 'Zinc'],
+      skinTypes: ['Oily', 'Combination'],
+      concerns: ['Acne', 'Visible Pores', 'Oiliness'],
+      gentle: false, price: '₹299',
+      desc: 'Deeply unclogs congested pores and reduces active breakouts and blackheads.'
+    },
+    {
+      id: 'c4', brand: 'The Derma Co', category: 'Cleanser',
+      name: 'The Derma Co 2% Niacinamide Oily Skin Cleanser',
+      actives: ['2% Niacinamide', 'Ceramides'],
+      skinTypes: ['Oily', 'Combination', 'Normal'],
+      concerns: ['Oiliness', 'Visible Pores', 'Redness'],
+      gentle: true, price: '₹299',
+      desc: 'Soap-free cleanser that helps balance oil and support the barrier without drying.'
+    },
+    {
+      id: 'c5', brand: 'Dot & Key', category: 'Cleanser',
+      name: 'Dot & Key Barrier Repair + Hydrating Gentle Face Wash',
+      actives: ['Ceramides', 'Hyaluronic Acid', 'Probiotics'],
+      skinTypes: ['Dry', 'Normal', 'Combination'],
+      concerns: ['Dryness', 'Redness', 'Sensitivity'],
+      gentle: true, price: '₹249',
+      desc: 'Creamy sulphate-free cleanser that calms tightness and reinforces the moisture barrier.'
+    },
+
+    // SERUMS
+    {
+      id: 's1', brand: 'Minimalist', category: 'Serum',
+      name: 'Minimalist 10% Niacinamide Face Serum',
+      actives: ['Niacinamide', 'Zinc', 'Matmarine'],
+      skinTypes: ['Oily', 'Combination', 'Normal'],
+      concerns: ['Visible Pores', 'Dark Spots', 'Acne', 'Oiliness'],
+      gentle: true, price: '₹599',
+      desc: 'Targets uneven tone, post-acne marks, excess shine, and enlarged pore appearance.'
+    },
+    {
+      id: 's2', brand: 'Minimalist', category: 'Serum',
+      name: 'Minimalist 2% Salicylic Acid Face Serum',
+      actives: ['2% Salicylic Acid'],
+      skinTypes: ['Oily', 'Combination'],
+      concerns: ['Acne', 'Visible Pores'],
+      gentle: false, price: '₹549',
+      desc: 'Oil-soluble BHA exfoliant that clears clogged pores and helps calm active pimples.'
+    },
+    {
+      id: 's3', brand: 'The Derma Co', category: 'Serum',
+      name: 'The Derma Co 2% Kojic Acid Face Serum',
+      actives: ['2% Kojic Acid', '1% Alpha Arbutin', 'Niacinamide'],
+      skinTypes: ['Dry', 'Oily', 'Combination', 'Normal'],
+      concerns: ['Pigmentation', 'Dark Spots', 'Under-Eye Darkness'],
+      gentle: true, price: '₹499',
+      desc: 'Targets stubborn hyperpigmentation, sun spots, and lingering post-acne discoloration.'
+    },
+    {
+      id: 's4', brand: 'Dot & Key', category: 'Serum',
+      name: 'Dot & Key 10% Vitamin C + E Face Serum with 5% Niacinamide',
+      actives: ['Vitamin C', '5% Niacinamide', 'Vitamin E'],
+      skinTypes: ['Dry', 'Normal', 'Combination'],
+      concerns: ['Pigmentation', 'Dark Spots', 'Under-Eye Darkness'],
+      gentle: true, price: '₹695',
+      desc: 'Brightens dullness, fades dark spots, and provides antioxidant support against UV stress.'
+    },
+    {
+      id: 's5', brand: 'Minimalist', category: 'Serum',
+      name: 'Minimalist 2% Hyaluronic Acid + PGA Serum',
+      actives: ['Hyaluronic Acid', 'Polyglutamic Acid', 'Vitamin B5'],
+      skinTypes: ['Dry', 'Normal', 'Combination', 'Oily'],
+      concerns: ['Dryness', 'Redness', 'Sensitivity'],
+      gentle: true, price: '₹599',
+      desc: 'Multi-molecular hydration boost that plumps dehydrated skin and soothes tightness.'
+    },
+
+    // MOISTURIZERS
+    {
+      id: 'm1', brand: 'Cetaphil', category: 'Moisturizer',
+      name: 'Cetaphil Moisturising Lotion',
+      actives: ['Niacinamide', 'Panthenol', 'Avocado Oil'],
+      skinTypes: ['Dry', 'Normal', 'Combination'],
+      concerns: ['Dryness', 'Redness', 'Sensitivity'],
+      gentle: true, price: '₹545',
+      desc: 'Dermatologist-favorite lightweight lotion that restores hydration for dry and sensitive skin.'
+    },
+    {
+      id: 'm2', brand: 'Minimalist', category: 'Moisturizer',
+      name: 'Minimalist Vitamin B5 10% Moisturizer',
+      actives: ['10% Panthenol (B5)', 'Zinc', 'Copper'],
+      skinTypes: ['Oily', 'Combination', 'Normal'],
+      concerns: ['Acne', 'Redness', 'Oiliness'],
+      gentle: true, price: '₹349',
+      desc: 'Oil-free gel-cream that hydrates and repairs barrier damage without feeling greasy.'
+    },
+    {
+      id: 'm3', brand: 'Dot & Key', category: 'Moisturizer',
+      name: 'Dot & Key Hyaluronic + Ceramide Barrier Repair Cream',
+      actives: ['Ceramides', 'Hyaluronic Acid', 'Probiotics'],
+      skinTypes: ['Dry', 'Normal'],
+      concerns: ['Dryness', 'Redness', 'Sensitivity'],
+      gentle: true, price: '₹395',
+      desc: 'Deeply nourishing cream that locks in moisture and calms flaky or tight skin.'
+    },
+    {
+      id: 'm4', brand: 'The Derma Co', category: 'Moisturizer',
+      name: 'The Derma Co Oil-Free Daily Face Moisturizer',
+      actives: ['Hyaluronic Acid', 'Ceramides', 'Multivitamins'],
+      skinTypes: ['Oily', 'Combination'],
+      concerns: ['Acne', 'Visible Pores', 'Oiliness'],
+      gentle: true, price: '₹349',
+      desc: 'Non-comedogenic lightweight hydration suited for acne-prone and oily skin.'
+    },
+
+    // SUNSCREENS
+    {
+      id: 'u1', brand: 'Minimalist', category: 'Sunscreen',
+      name: 'Minimalist SPF 50 PA++++ Multi-Vitamin Sunscreen',
+      actives: ['Vitamins A, B3, B5, E, F', 'Broad Spectrum UV Filters'],
+      skinTypes: ['Dry', 'Normal', 'Combination'],
+      concerns: ['Pigmentation', 'Dark Spots', 'Dryness'],
+      gentle: true, price: '₹399',
+      desc: 'Hydrating no-white-cast sunscreen that helps prevent tanning and worsening of dark spots.'
+    },
+    {
+      id: 'u2', brand: 'The Derma Co', category: 'Sunscreen',
+      name: 'The Derma Co 1% Hyaluronic Sunscreen Aqua Gel SPF 50',
+      actives: ['1% Hyaluronic Acid', 'Vitamin E', 'SPF 50 PA++++'],
+      skinTypes: ['Oily', 'Combination', 'Normal', 'Dry'],
+      concerns: ['Acne', 'Pigmentation', 'Oiliness'],
+      gentle: true, price: '₹499',
+      desc: 'Ultra-lightweight water-gel texture that absorbs quickly with zero greasiness.'
+    },
+    {
+      id: 'u3', brand: 'Dot & Key', category: 'Sunscreen',
+      name: 'Dot & Key Cica Calming Mattifying SPF 50+ Sunscreen',
+      actives: ['Cica', 'Niacinamide', 'Green Tea'],
+      skinTypes: ['Oily', 'Combination'],
+      concerns: ['Acne', 'Redness', 'Oiliness', 'Visible Pores'],
+      gentle: true, price: '₹445',
+      desc: 'Soothing matte gel-cream sunscreen formulated specifically for acne-prone and redness-prone skin.'
+    },
+    {
+      id: 'u4', brand: 'Cetaphil', category: 'Sunscreen',
+      name: 'Cetaphil Sun SPF 50+ Light Gel',
+      actives: ['Vitamin E', 'Broad Spectrum UVA/UVB Filters'],
+      skinTypes: ['Dry', 'Normal', 'Combination', 'Oily'],
+      concerns: ['Sensitivity', 'Redness', 'Pigmentation'],
+      gentle: true, price: '₹1,050',
+      desc: 'Fragrance-free, water-resistant dermatological sun gel ideal for very sensitive skin.'
+    }
+  ];
+
+  // Navigation & Stepper
+  function goToStep(step) {
+    if (step === 2 && !state.analysis) runSkinAnalysis();
+    if (step === 5) renderProducts();
+
+    state.currentStep = step;
+    document.querySelectorAll('.card').forEach(c => c.classList.remove('active'));
+    document.getElementById(`step-${step}`).classList.add('active');
+
+    document.querySelectorAll('.step-pill').forEach(pill => {
+      const s = Number(pill.dataset.step);
+      pill.classList.remove('active', 'done');
+      if (s === step) pill.classList.add('active');
+      else if (s < step) pill.classList.add('done');
+    });
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // Step 1: Capture Mode Switch
+  function switchCaptureMode(mode) {
+    document.getElementById('tabUpload').classList.toggle('active', mode === 'upload');
+    document.getElementById('tabCamera').classList.toggle('active', mode === 'camera');
+    document.getElementById('uploadBox').style.display = mode === 'upload' ? 'block' : 'none';
+    document.getElementById('cameraBox').style.display = mode === 'camera' ? 'block' : 'none';
+    if (mode === 'upload') stopCamera();
+  }
+
+  // Camera Handling
+  async function startCamera() {
+    const errEl = document.getElementById('cameraError');
+    errEl.textContent = '';
+    try {
+      state.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      const video = document.getElementById('cameraVideo');
+      video.srcObject = state.stream;
+      video.style.display = 'block';
+      document.getElementById('previewCanvas').style.display = 'none';
+      document.getElementById('stagePlaceholder').style.display = 'none';
+      document.getElementById('snapBtn').disabled = false;
+    } catch (err) {
+      errEl.textContent = 'Camera access denied or unavailable. Note: Live camera requires HTTPS or localhost—please use "Upload Selfie" if opening directly from file.';
+    }
+  }
+
+  function stopCamera() {
+    if (state.stream) {
+      state.stream.getTracks().forEach(t => t.stop());
+      state.stream = null;
+    }
+    document.getElementById('cameraVideo').style.display = 'none';
+    document.getElementById('snapBtn').disabled = true;
+  }
+
+  function capturePhoto() {
+    const video = document.getElementById('cameraVideo');
+    if (!video.videoWidth) return;
+    processSourceImage(video, video.videoWidth, video.videoHeight);
+    stopCamera();
+  }
+
+  // File Upload Handling
+  document.getElementById('fileInput').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const img = new Image();
+    img.onload = () => {
+      processSourceImage(img, img.naturalWidth, img.naturalHeight);
+      URL.revokeObjectURL(img.src);
+    };
+    img.src = URL.createObjectURL(file);
+  });
+
+  // Step 1: Face Detection & Facial Region Mapping
+  async function processSourceImage(sourceEl, srcW, srcH) {
+    // Normalize image onto an offscreen canvas (max 440px width for fast CV analysis)
+    const maxW = 440;
+    const scale = Math.min(1, maxW / srcW);
+    const w = Math.round(srcW * scale);
+    const h = Math.round(srcH * scale);
+
+    const offscreen = document.createElement('canvas');
+    offscreen.width = w;
+    offscreen.height = h;
+    const octx = offscreen.getContext('2d', { willReadFrequently: true });
+    octx.drawImage(sourceEl, 0, 0, w, h);
+    state.imageCanvas = offscreen;
+
+    // Reset downstream results when new photo arrives
+    state.analysis = null;
+
+    // 1. Try native browser FaceDetector API if supported, otherwise run YCbCr skin-cluster bounding detector
+    let detectedBox = null;
+    if ('FaceDetector' in window) {
+      try {
+        const detector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 1 });
+        const faces = await detector.detect(offscreen);
+        if (faces && faces.length > 0) {
+          const b = faces[0].boundingBox;
+          detectedBox = { x: b.x, y: b.y, w: b.width, h: b.height, method: 'Native FaceDetector' };
+        }
+      } catch (_) {}
+    }
+
+    if (!detectedBox) {
+      detectedBox = detectFaceSkinCluster(octx, w, h);
+    }
+
+    state.faceBox = detectedBox;
+
+    // Map 5 facial regions inside detected face box
+    const fb = detectedBox;
+    state.rois = {
+      forehead:   { x: fb.x + fb.w * 0.25, y: fb.y + fb.h * 0.10, w: fb.w * 0.50, h: fb.h * 0.18, color: '#34d399', label: 'Forehead / T-Zone' },
+      leftEye:    { x: fb.x + fb.w * 0.16, y: fb.y + fb.h * 0.41, w: fb.w * 0.24, h: fb.h * 0.11, color: '#facc15', label: 'Under-Eye L' },
+      rightEye:   { x: fb.x + fb.w * 0.60, y: fb.y + fb.h * 0.41, w: fb.w * 0.24, h: fb.h * 0.11, color: '#facc15', label: 'Under-Eye R' },
+      leftCheek:  { x: fb.x + fb.w * 0.14, y: fb.y + fb.h * 0.54, w: fb.w * 0.25, h: fb.h * 0.22, color: '#fb923c', label: 'Left Cheek' },
+      rightCheek: { x: fb.x + fb.w * 0.61, y: fb.y + fb.h * 0.54, w: fb.w * 0.25, h: fb.h * 0.22, color: '#fb923c', label: 'Right Cheek' },
+      chin:       { x: fb.x + fb.w * 0.33, y: fb.y + fb.h * 0.78, w: fb.w * 0.34, h: fb.h * 0.15, color: '#fb923c', label: 'Chin' }
+    };
+
+    // Draw Preview with Overlays
+    const preview = document.getElementById('previewCanvas');
+    preview.width = w;
+    preview.height = h;
+    const pctx = preview.getContext('2d');
+    pctx.drawImage(offscreen, 0, 0);
+
+    // Draw Face Bounding Box
+    pctx.strokeStyle = '#38bdf8';
+    pctx.lineWidth = 2.5;
+    pctx.strokeRect(fb.x, fb.y, fb.w, fb.h);
+
+    // Draw Facial Regions
+    Object.values(state.rois).forEach(r => {
+      pctx.strokeStyle = r.color;
+      pctx.lineWidth = 2;
+      pctx.strokeRect(r.x, r.y, r.w, r.h);
+    });
+
+    document.getElementById('stagePlaceholder').style.display = 'none';
+    preview.style.display = 'block';
+    document.getElementById('roiLegend').style.display = 'flex';
+
+    const statusEl = document.getElementById('detectionStatus');
+    statusEl.className = 'detection-status show ' + (detectedBox.confident ? 'ok' : 'warn');
+    statusEl.innerHTML = detectedBox.confident
+      ? `<strong>Face Detected!</strong> Mapped 5 facial analysis regions (${Math.round(fb.w)}×${Math.round(fb.h)}px). Ready for skin analysis.`
+      : `<strong>Approximate Face Region Mapped.</strong> Could not isolate a high-contrast face automatically, so centered facial zones were mapped. For best accuracy, use a front-facing photo in even light.`;
+
+    document.getElementById('toStep2Btn').disabled = false;
+  }
+
+  // Pure-JS YCbCr Skin-Tone Cluster Face Locator
+  function detectFaceSkinCluster(ctx, w, h) {
+    const data = ctx.getImageData(0, 0, w, h).data;
+    let sumX = 0, sumY = 0, count = 0;
+    let minX = w, maxX = 0, minY = h, maxY = 0;
+
+    // Focus search primarily in central 80% to avoid background walls/clothes bias
+    const padX = Math.floor(w * 0.1), padY = Math.floor(h * 0.05);
+    for (let y = padY; y < h - padY; y += 2) {
+      for (let x = padX; x < w - padX; x += 2) {
+        const i = (y * w + x) * 4;
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        // YCbCr skin chrominance bounds (works across broad range of skin tones)
+        const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+        const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+        if (cb >= 77 && cb <= 127 && cr >= 133 && cr <= 175 && lum > 35 && lum < 245) {
+          sumX += x; sumY += y; count++;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    const totalSamples = ((w - 2 * padX) / 2) * ((h - 2 * padY) / 2);
+    const ratio = count / totalSamples;
+
+    if (ratio > 0.06 && (maxX - minX) > w * 0.18 && (maxY - minY) > h * 0.2) {
+      // Tighten bounding box around centroid so neck/background skin doesn't over-stretch
+      const cx = sumX / count;
+      const cy = sumY / count;
+      const bw = Math.min(w * 0.72, Math.max(w * 0.34, (maxX - minX) * 0.85));
+      const bh = Math.min(h * 0.82, bw * 1.25);
+      const bx = Math.max(0, Math.min(w - bw, cx - bw / 2));
+      const by = Math.max(0, Math.min(h - bh, cy - bh * 0.48));
+      return { x: bx, y: by, w: bw, h: bh, confident: true };
+    }
+
+    // Fallback centered portrait box
+    const fw = w * 0.52, fh = h * 0.65;
+    return { x: (w - fw) / 2, y: (h - fh) / 2.2, w: fw, h: fh, confident: false };
+  }
+
+  // Step 2: Client-Side Pixel Feature Analysis across Mapped Regions
+  function runSkinAnalysis() {
+    const canvas = state.imageCanvas;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const r = state.rois;
+
+    const getStats = (box) => {
+      const bx = Math.max(0, Math.floor(box.x));
+      const by = Math.max(0, Math.floor(box.y));
+      const bw = Math.max(4, Math.min(canvas.width - bx, Math.floor(box.w)));
+      const bh = Math.max(4, Math.min(canvas.height - by, Math.floor(box.h)));
+      const img = ctx.getImageData(bx, by, bw, bh).data;
+
+      let lumSum = 0, redIdxSum = 0, shineCount = 0, acneSpikeCount = 0, edgeSum = 0;
+      const lums = [];
+      const n = bw * bh;
+
+      for (let y = 0; y < bh; y++) {
+        for (let x = 0; x < bw; x++) {
+          const i = (y * bw + x) * 4;
+          const R = img[i], G = img[i + 1], B = img[i + 2];
+          const lum = 0.299 * R + 0.587 * G + 0.114 * B;
+          lums.push(lum);
+          lumSum += lum;
+
+          // Erythema / Redness index
+          const redIdx = (R - G) / (R + G + 1);
+          redIdxSum += Math.max(0, redIdx);
+
+          // Specular highlight / surface oil shine (very bright + low color saturation)
+          const maxC = Math.max(R, G, B), minC = Math.min(R, G, B);
+          const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
+          if (lum > 195 && sat < 0.22) shineCount++;
+
+          // Local redness + darker spot spike heuristic
+          if (R - G > 28 && R - B > 38 && lum < 185) acneSpikeCount++;
+
+          // Horizontal texture gradient (pores/roughness proxy)
+          if (x > 0) {
+            const prevLum = lums[lums.length - 2];
+            edgeSum += Math.abs(lum - prevLum);
+          }
+        }
+      }
+
+      const meanLum = lumSum / n;
+      let variance = 0;
+      for (let k = 0; k < lums.length; k++) {
+        variance += (lums[k] - meanLum) ** 2;
+      }
+      const stdLum = Math.sqrt(variance / n);
+
+      return {
+        meanLum,
+        stdLum,
+        redness: redIdxSum / n,
+        shineRatio: shineCount / n,
+        acneRatio: acneSpikeCount / n,
+        texture: edgeSum / n
+      };
+    };
+
+    const fh = getStats(r.forehead);
+    const lc = getStats(r.leftCheek);
+    const rc = getStats(r.rightCheek);
+    const ch = getStats(r.chin);
+    const le = getStats(r.leftEye);
+    const re = getStats(r.rightEye);
+
+    const cheekMeanLum = (lc.meanLum + rc.meanLum) / 2;
+    const eyeMeanLum = (le.meanLum + re.meanLum) / 2;
+    const avgRedness = (lc.redness + rc.redness + ch.redness) / 3;
+    const avgAcne = (lc.acneRatio + rc.acneRatio + fh.acneRatio + ch.acneRatio) / 4;
+    const avgStdLum = (lc.stdLum + rc.stdLum + fh.stdLum) / 3;
+    const avgTexture = (lc.texture + rc.texture + fh.texture) / 3;
+
+    // Convert raw CV signals to normalized 0-100 concern scores
+    const clamp = (v, min = 8, max = 95) => Math.max(min, Math.min(max, Math.round(v)));
+
+    const acneScore = clamp(avgAcne * 260 + avgTexture * 1.4);
+    const darkSpotScore = clamp((avgStdLum - 10) * 2.2);
+    const pigmentationScore = clamp((avgStdLum - 8) * 1.85 + Math.abs(fh.meanLum - cheekMeanLum) * 0.9);
+    const poreScore = clamp(avgTexture * 6.5);
+    const rednessScore = clamp(avgRedness * 380);
+    const underEyeScore = clamp((cheekMeanLum - eyeMeanLum) * 2.6 + 18);
+    const oilinessScore = clamp(fh.shineRatio * 340 + 12);
+
+    state.analysis = {
+      meanLum: cheekMeanLum,
+      metrics: [
+        { key: 'Acne', label: 'Acne & Pimples', score: acneScore },
+        { key: 'Dark Spots', label: 'Dark Spots', score: darkSpotScore },
+        { key: 'Pigmentation', label: 'Pigmentation / Uneven Tone', score: pigmentationScore },
+        { key: 'Visible Pores', label: 'Visible Pores / Texture', score: poreScore },
+        { key: 'Redness', label: 'Redness / Inflammation', score: rednessScore },
+        { key: 'Under-Eye Darkness', label: 'Under-Eye Darkness', score: underEyeScore },
+        { key: 'Oiliness', label: 'Surface Shine / Oiliness', score: oilinessScore }
+      ]
+    };
+
+    // Render Step 2 UI
+    const preview2 = document.getElementById('analysisPreview');
+    preview2.width = canvas.width;
+    preview2.height = canvas.height;
+    preview2.getContext('2d').drawImage(document.getElementById('previewCanvas'), 0, 0);
+
+    const lightMsg = cheekMeanLum < 70
+      ? 'Lighting note: Photo appears somewhat dim; under-eye & spot scores may read slightly higher.'
+      : cheekMeanLum > 205
+      ? 'Lighting note: Bright flash/glare detected; surface shine score may read higher.'
+      : 'Lighting quality: Balanced illumination detected across cheek regions.';
+    document.getElementById('lightingNote').textContent = lightMsg;
+
+    const container = document.getElementById('metricsContainer');
+    container.innerHTML = state.analysis.metrics.map(m => {
+      const level = m.score >= 62 ? 'High' : m.score >= 36 ? 'Moderate' : 'Low';
+      const badgeCls = level === 'High' ? 'badge-high' : level === 'Moderate' ? 'badge-mod' : 'badge-low';
+      return `
+        <div class="metric-item">
+          <div class="metric-head">
+            <span>${m.label}</span>
+            <span class="badge ${badgeCls}">${level} (${m.score}%)</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${m.score}%"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Step 3: Radio Highlighting & Quiz Submission
+  document.querySelectorAll('#quizForm input[type="radio"]').forEach(radio => {
+    radio.addEventListener('change', (e) => {
+      const group = e.target.closest('.options-row');
+      group.querySelectorAll('.opt-label').forEach(lbl => lbl.classList.remove('selected'));
+      e.target.closest('.opt-label').classList.add('selected');
+      document.getElementById('quizError').style.display = 'none';
+    });
+  });
+
+  function submitQuiz() {
+    const form = document.getElementById('quizForm');
+    const data = new FormData(form);
+    const fields = ['tightness', 'oiliness', 'acneFreq', 'sensitivity', 'irritation'];
+    const answers = {};
+
+    for (const f of fields) {
+      if (!data.get(f)) {
+        document.getElementById('quizError').style.display = 'block';
+        return;
+      }
+      answers[f] = data.get(f);
+    }
+
+    state.answers = answers;
+    generateSkinProfile();
+    goToStep(4);
+  }
+
+  // Step 4: Hybrid Profile Fusion (Image CV + Questionnaire)
+  function generateSkinProfile() {
+    const a = state.answers;
+    const mMap = {};
+    state.analysis.metrics.forEach(m => mMap[m.key] = m.score);
+
+    // 1. Determine Skin Type
+    let dryPoints = 0, oilyPoints = 0;
+    if (a.tightness === 'always') dryPoints += 3;
+    else if (a.tightness === 'sometimes') dryPoints += 1.5;
+
+    if (a.oiliness === 'allover') oilyPoints += 3;
+    else if (a.oiliness === 'tzone') { oilyPoints += 1.5; dryPoints += 1; }
+    else oilyPoints -= 0.5;
+
+    // Visual T-zone shine adjustment
+    if (mMap['Oiliness'] >= 60) oilyPoints += 1;
+    else if (mMap['Oiliness'] <= 25) dryPoints += 0.5;
+
+    let skinType = 'Normal';
+    if (a.oiliness === 'tzone' && (a.tightness !== 'never' || dryPoints >= 1)) {
+      skinType = 'Combination';
+    } else if (dryPoints >= 2.5 && oilyPoints >= 2) {
+      skinType = 'Combination';
+    } else if (dryPoints >= 2) {
+      skinType = 'Dry';
+    } else if (oilyPoints >= 2) {
+      skinType = 'Oily';
+    }
+
+    // 2. Determine Sensitivity
+    let sensScore = 0;
+    if (a.sensitivity === 'high') sensScore += 3;
+    else if (a.sensitivity === 'moderate') sensScore += 1.5;
+    if (a.irritation === 'frequently') sensScore += 2.5;
+    else if (a.irritation === 'occasionally') sensScore += 1;
+    if (mMap['Redness'] >= 60) sensScore += 1;
+
+    const sensitivity = sensScore >= 4 ? 'High' : sensScore >= 2 ? 'Moderate' : 'Low';
+
+    // 3. Merge Visual Concerns + Questionnaire Signals
+    const concernScores = {
+      'Acne': mMap['Acne'] + (a.acneFreq === 'frequently' ? 35 : a.acneFreq === 'occasionally' ? 15 : -10),
+      'Pigmentation': mMap['Pigmentation'],
+      'Dark Spots': mMap['Dark Spots'],
+      'Visible Pores': mMap['Visible Pores'] + (skinType === 'Oily' ? 10 : 0),
+      'Redness': mMap['Redness'] + (sensitivity === 'High' ? 15 : 0),
+      'Under-Eye Darkness': mMap['Under-Eye Darkness'],
+      'Dryness': skinType === 'Dry' ? 75 : a.tightness === 'always' ? 60 : 15
+    };
+
+    const sortedConcerns = Object.entries(concernScores)
+      .sort((x, y) => y[1] - x[1])
+      .filter(([, score]) => score >= 38)
+      .slice(0, 4)
+      .map(([name]) => name);
+
+    if (sortedConcerns.length === 0) sortedConcerns.push('Daily Maintenance');
+
+    // 4. Recommend Actives
+    const actives = new Set(['Broad-Spectrum SPF 50']);
+    if (skinType === 'Dry' || sensitivity === 'High') {
+      actives.add('Ceramides');
+      actives.add('Hyaluronic Acid');
+    }
+    if (sortedConcerns.includes('Acne')) {
+      actives.add(sensitivity === 'High' ? 'Niacinamide (Low %)' : 'Salicylic Acid (2%)');
+    }
+    if (sortedConcerns.includes('Pigmentation') || sortedConcerns.includes('Dark Spots')) {
+      actives.add('Kojic Acid / Alpha Arbutin');
+      actives.add('Vitamin C');
+    }
+    if (sortedConcerns.includes('Visible Pores') || skinType === 'Oily') {
+      actives.add('Niacinamide');
+    }
+    if (sortedConcerns.includes('Redness') || sensitivity !== 'Low') {
+      actives.add('Panthenol (Vitamin B5) / Cica');
+    }
+
+    state.profile = {
+      skinType,
+      sensitivity,
+      concerns: sortedConcerns,
+      actives: Array.from(actives)
+    };
+
+    // Update Step 4 UI
+    document.getElementById('profSkinType').textContent = skinType;
+    document.getElementById('profTopConcerns').textContent = sortedConcerns.slice(0, 2).join(' & ');
+    document.getElementById('profSensitivity').textContent = sensitivity;
+
+    document.getElementById('profConcernChips').innerHTML = sortedConcerns
+      .map(c => `<span class="chip">${c}</span>`).join('');
+    document.getElementById('profActiveChips').innerHTML = state.profile.actives
+      .map(act => `<span class="chip">${act}</span>`).join('');
+  }
+
+  // Step 5: Product Recommendation Engine
+  function filterBrand(brand, btn) {
+    state.selectedBrand = brand;
+    document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    renderProducts();
+  }
+
+  function renderProducts() {
+    const prof = state.profile;
+    const categories = ['Cleanser', 'Serum', 'Moisturizer', 'Sunscreen'];
+    const grid = document.getElementById('productGrid');
+
+    const selectedProducts = categories.map(cat => {
+      let candidates = PRODUCTS.filter(p => p.category === cat);
+      if (state.selectedBrand !== 'All') {
+        candidates = candidates.filter(p => p.brand === state.selectedBrand);
+      }
+      // If a brand lacks one category in catalog, fall back to all brands for that slot
+      if (candidates.length === 0) {
+        candidates = PRODUCTS.filter(p => p.category === cat);
+      }
+
+      // Score each candidate against user's profile
+      const scored = candidates.map(p => {
+        let score = 0;
+        const reasons = [];
+
+        if (p.skinTypes.includes(prof.skinType)) {
+          score += 40;
+          reasons.push(`formulated for ${prof.skinType.toLowerCase()} skin`);
+        }
+
+        const matchedConcerns = p.concerns.filter(c => prof.concerns.includes(c));
+        score += matchedConcerns.length * 25;
+        if (matchedConcerns.length > 0) {
+          reasons.push(`targets ${matchedConcerns.join(' & ').toLowerCase()}`);
+        }
+
+        // Sensitivity safety rule
+        if (prof.sensitivity === 'High' && !p.gentle) {
+          score -= 50; // avoid harsh exfoliating acids for very sensitive skin
+        } else if (prof.sensitivity !== 'Low' && p.gentle) {
+          score += 15;
+          reasons.push(`gentle for ${prof.sensitivity.toLowerCase()} sensitivity`);
+        }
+
+        return { product: p, score, reasons };
+      });
+
+      scored.sort((a, b) => b.score - a.score);
+      return scored[0];
+    });
+
+    grid.innerHTML = selectedProducts.map(({ product: p, reasons }) => {
+      const whyText = reasons.length > 0
+        ? `Recommended because it is ${reasons.join(', ')}.`
+        : p.desc;
+
+      return `
+        <div class="product-card">
+          <div>
+            <div class="product-top">
+              <span class="cat-tag">${p.category}</span>
+              <span class="brand-tag">${p.brand}</span>
+            </div>
+            <div class="product-name">${p.name}</div>
+            <div class="product-actives" style="margin-top:4px;">Key Actives: ${p.actives.join(', ')}</div>
+          </div>
+          <div class="product-why">
+            <strong>Why it matches:</strong> ${whyText}
+          </div>
+          <div class="product-foot">
+            <span>Approx. ${p.price}</span>
+            <span style="color:var(--primary);font-size:0.82rem;">Suitable: ${p.skinTypes.join(', ')}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function resetApp() {
+    stopCamera();
+    state.imageCanvas = null;
+    state.faceBox = null;
+    state.rois = null;
+    state.analysis = null;
+    state.answers = null;
+    state.profile = null;
+    state.selectedBrand = 'All';
+
+    document.getElementById('fileInput').value = '';
+    document.getElementById('previewCanvas').style.display = 'none';
+    document.getElementById('stagePlaceholder').style.display = 'block';
+    document.getElementById('detectionStatus').className = 'detection-status';
+    document.getElementById('roiLegend').style.display = 'none';
+    document.getElementById('toStep2Btn').disabled = true;
+
+    document.getElementById('quizForm').reset();
+    document.querySelectorAll('.opt-label').forEach(l => l.classList.remove('selected'));
+    document.querySelectorAll('.filter-pill').forEach((p, idx) => p.classList.toggle('active', idx === 0));
+
+    goToStep(1);
+  }
+</script>
+</body>
+</html>

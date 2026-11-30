@@ -1,0 +1,16 @@
+# Python virtual environments & cache
+venv/
+*/venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+
+# Node modules & build files
+node_modules/
+*/node_modules/
+dist/
+*/dist/
+
+# System & editor files
+.DS_Store
+Thumbs.db
