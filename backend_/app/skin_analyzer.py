@@ -159,7 +159,8 @@ def analyze_skin(roi_crops: dict, face_crop: np.ndarray) -> list[dict]:
     lab_oil = _clamp(12 + max(fh["shine_ratio"], (lc["shine_ratio"] + rc["shine_ratio"]) / 2.0) * 650)
 
     if cnn_probs is not None:
-        acne_score = _clamp(10 + cnn_probs.get("Acne", 0.0) * 84)
+        cnn_acne = _clamp(10 + cnn_probs.get("Acne", 0.0) * 84)
+        acne_score = _clamp(max(cnn_acne, 0.55 * cnn_acne + 0.45 * lab_acne))
         cnn_oil = 15 + cnn_probs.get("Oily", 0.0) * 75 - cnn_probs.get("Dry", 0.0) * 15
         oiliness_score = _clamp(0.65 * cnn_oil + 0.35 * lab_oil)
     else:

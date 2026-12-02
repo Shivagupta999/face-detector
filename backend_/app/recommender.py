@@ -75,7 +75,7 @@ def recommend_routine(profile: dict, brand_filter: str = "All") -> list[dict]:
             ]
             score += len(matched_actives) * 12
             if matched_actives:
-                reasons.append(f"contains biologically matched {', '.join(matched_actives[:2])}")
+                reasons.append(f"includes {', '.join(matched_actives[:2])} for your concerns")
 
             if profile["sensitivity"] == "High" and not p["gentle"]:
                 score -= 50
@@ -93,6 +93,12 @@ def recommend_routine(profile: dict, brand_filter: str = "All") -> list[dict]:
             if best_reasons
             else best_item["desc"]
         )
-        routine.append({**best_item, "why": why})
+        actives_label = " + ".join(best_item["actives"][:2])
+        generic_name = (
+            f"{actives_label} {best_item['category']}"
+            if actives_label
+            else f"Daily {best_item['category']}"
+        )
+        routine.append({**best_item, "brand": "", "name": generic_name, "why": why})
 
     return routine

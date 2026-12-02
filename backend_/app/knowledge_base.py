@@ -18,6 +18,50 @@ CONCERN_TO_CSV_ID = {
 }
 
 
+SIMPLE_EXPLANATIONS = {
+    "SC001": {
+        "cause": "Pores get clogged with excess oil and dead skin cells, which can lead to swelling and breakouts.",
+        "help": "Use gentle pore-clearing ingredients, keep oil balanced, and avoid harsh scrubbing.",
+    },
+    "SC002": {
+        "cause": "After a pimple or irritation heals, the skin sometimes leaves behind extra pigment as a dark mark.",
+        "help": "Use gentle tone-evening ingredients and daily sunscreen so dark marks fade faster and don't darken.",
+    },
+    "SC003": {
+        "cause": "Some areas of your skin produce more pigment than others, often triggered by sun exposure or past irritation.",
+        "help": "Protect your skin with daily sunscreen and use tone-evening ingredients to gradually even out uneven areas.",
+    },
+    "SC004": {
+        "cause": "Your skin isn't holding onto enough moisture, which can make it feel tight, rough, or flaky.",
+        "help": "Layer hydrating ingredients and a nourishing moisturizer to lock water in and soften your skin.",
+    },
+    "SC005": {
+        "cause": "Your skin's natural protective outer layer is weakened, letting moisture escape and making it easier for irritants to get in.",
+        "help": "Focus on gentle, fragrance-free care with barrier-repairing moisturizers to calm and strengthen your skin.",
+    },
+    "SC006": {
+        "cause": "Your oil glands are producing extra oil, which can leave your skin looking shiny and feeling congested.",
+        "help": "Use lightweight, oil-balancing care and gentle cleansing without stripping your skin dry.",
+    },
+    "SC007": {
+        "cause": "Your skin is reacting with extra blood flow or mild inflammation, often from sensitivity, weather, or harsh products.",
+        "help": "Keep your routine simple and soothing, and avoid strong fragrances or abrasive scrubs.",
+    },
+    "SC008": {
+        "cause": "Everyday sun exposure over time breaks down skin firmness and can cause fine lines and uneven tone.",
+        "help": "Wear broad-spectrum sunscreen every morning and use supportive, skin-renewing ingredients.",
+    },
+    "SC009": {
+        "cause": "Buildup of dead skin cells and oil can make pores look larger and skin feel less smooth.",
+        "help": "Gently smooth skin texture with mild exfoliating or pore-refining ingredients and steady hydration.",
+    },
+    "SC010": {
+        "cause": "The skin under your eyes is naturally thin, so tiredness, shadowing, or extra pigment can make it look darker.",
+        "help": "Keep the under-eye area well-hydrated, get enough rest, and protect it from the sun.",
+    },
+}
+
+
 def load_biological_db() -> dict[str, dict]:
     db = {}
     if not CSV_PATH.exists():
@@ -32,6 +76,7 @@ def load_biological_db() -> dict[str, dict]:
                 for ing in row.get("ingredient_candidates", "").split(";")
                 if ing.strip()
             ]
+            simple = SIMPLE_EXPLANATIONS.get(cid, {})
             db[cid] = {
                 "id": cid,
                 "skin_concern": row.get("skin_concern", "").strip(),
@@ -40,6 +85,8 @@ def load_biological_db() -> dict[str, dict]:
                 "cellular_involvement": row.get("cellular_involvement", "").strip(),
                 "molecular_pathways": row.get("molecular_pathways_or_mediators", "").strip(),
                 "biological_target": row.get("biological_target", "").strip(),
+                "simple_cause": simple.get("cause", row.get("biological_cause", "").strip()),
+                "simple_help": simple.get("help", row.get("biological_target", "").strip()),
                 "ingredient_candidates": ingredients,
                 "reference_notes": row.get("reference_notes", "").strip(),
             }

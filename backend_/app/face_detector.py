@@ -28,17 +28,25 @@ def check_image_quality(face_crop: np.ndarray) -> dict:
     blur_score = float(cv2.Laplacian(gray, cv2.CV_64F).var())
 
     warnings = []
-    if brightness < 65:
-        warnings.append("Image is dark; try facing a window or bright light.")
+    hard_fail = False
+    if brightness < 45:
+        warnings.append("Image is too dark; please retake in natural daylight or bright indoor light.")
+        hard_fail = True
+    elif brightness < 65:
+        warnings.append("Image is slightly dark; try facing a window or bright light.")
     elif brightness > 210:
         warnings.append("Image is overexposed; glare may affect oiliness detection.")
-    if blur_score < 45:
+    if blur_score < 25:
+        warnings.append("Image is too blurry; hold the camera steady and retake.")
+        hard_fail = True
+    elif blur_score < 45:
         warnings.append("Image appears slightly blurry; hold the camera steady.")
 
     return {
         "brightness": round(brightness, 1),
         "sharpness": round(blur_score, 1),
         "quality_ok": len(warnings) == 0,
+        "hard_fail": hard_fail,
         "warnings": warnings,
     }
 
@@ -63,14 +71,14 @@ def detect_face_and_rois(img: np.ndarray) -> dict:
         y = (h_img - h) // 2
         detected = False
 
-    # Define 5 anatomical facial regions relative to face bounding box
+    # Define 5 anatomical facial zones (6 areas) relative to face bounding box
     rois_coords = {
         "forehead":    (x + int(w * 0.25), y + int(h * 0.08), int(w * 0.50), int(h * 0.18)),
-        "left_eye":    (x + int(w * 0.14), y + int(h * 0.40), int(w * 0.24), int(h * 0.12)),
-        "right_eye":   (x + int(w * 0.62), y + int(h * 0.40), int(w * 0.24), int(h * 0.12)),
-        "left_cheek":  (x + int(w * 0.12), y + int(h * 0.54), int(w * 0.26), int(h * 0.22)),
-        "right_cheek": (x + int(w * 0.62), y + int(h * 0.54), int(w * 0.26), int(h * 0.22)),
-        "chin":        (x + int(w * 0.33), y + int(h * 0.78), int(w * 0.34), int(h * 0.16)),
+        "left_eye":    (x + int(w * 0.14), y + int(h * 0.46), int(w * 0.24), int(h * 0.10)),
+        "right_eye":   (x + int(w * 0.62), y + int(h * 0.46), int(w * 0.24), int(h * 0.10)),
+        "left_cheek":  (x + int(w * 0.12), y + int(h * 0.56), int(w * 0.26), int(h * 0.20)),
+        "right_cheek": (x + int(w * 0.62), y + int(h * 0.56), int(w * 0.26), int(h * 0.20)),
+        "chin":        (x + int(w * 0.33), y + int(h * 0.84), int(w * 0.34), int(h * 0.13)),
     }
 
     roi_crops = {}
